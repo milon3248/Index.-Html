@@ -1,0 +1,216 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TELIPAY</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#fff;font-family:Arial,sans-serif}
+header{padding:22px;background:#111d32;border-bottom:1px solid #263650}
+.logo{font-size:27px;font-weight:bold;color:#e9bd58}
+header p{color:#aab7ca;margin:7px 0 0}
+.container{padding:16px;max-width:850px;margin:auto}
+h2{font-size:19px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:#17243a;border:1px solid #293b57;border-radius:13px;padding:17px}
+.card small{color:#aab7ca}
+.amount{font-size:23px;font-weight:bold;margin-top:12px;color:#e9bd58}
+.panel{background:#17243a;padding:17px;border-radius:14px;margin-top:18px}
+input,select{width:100%;padding:13px;margin:7px 0 13px;background:#0c1728;color:white;border:1px solid #344763;border-radius:8px;font-size:15px}
+button{padding:12px 17px;border:0;border-radius:8px;background:#e9bd58;color:#172033;font-weight:bold;cursor:pointer}
+.menu{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+.menu button{flex:1;min-width:90px}
+.secondary{background:#263955;color:white}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+td,th{padding:10px 5px;border-bottom:1px solid #34445b;text-align:left}
+th{color:#e9bd58}
+.empty{color:#aab7ca;text-align:center;padding:18px}
+.delete{background:#a83e46;color:white;padding:7px}
+footer{text-align:center;color:#71819a;padding:25px;font-size:12px}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">TELIPAY</div>
+ <p>Smart Installment Management System</p>
+</header>
+
+<div class="container">
+
+<h2>Admin Dashboard</h2>
+
+<div class="cards">
+ <div class="card">
+  <small>Total Customers</small>
+  <div class="amount" id="totalCustomers">0</div>
+ </div>
+ <div class="card">
+  <small>Total Phone Sales</small>
+  <div class="amount" id="totalSales">0 EGP</div>
+ </div>
+ <div class="card">
+  <small>Total Received</small>
+  <div class="amount" id="totalPaid">0 EGP</div>
+ </div>
+ <div class="card">
+  <small>Total Due</small>
+  <div class="amount" id="totalDue">0 EGP</div>
+ </div>
+</div>
+
+<div class="menu">
+ <button onclick="show('dashboard')">Dashboard</button>
+ <button onclick="show('add')" class="secondary">Add Customer</button>
+ <button onclick="show('customers')" class="secondary">Customers</button>
+</div>
+
+<section id="dashboard" class="panel">
+ <h2>Welcome to TELIPAY</h2>
+ <p>Manage your mobile phone installment business easily.</p>
+ <p style="color:#e9bd58">Your business, your control.</p>
+</section>
+
+<section id="add" class="panel" hidden>
+ <h2>New Customer Registration</h2>
+ <form id="customerForm">
+  <label>Customer Name</label>
+  <input id="name" required placeholder="Customer name">
+
+  <label>Phone Number</label>
+  <input id="phone" required placeholder="Customer phone">
+
+  <label>Mobile Model</label>
+  <input id="model" required placeholder="Phone model">
+
+  <label>Phone Price (EGP)</label>
+  <input id="price" type="number" min="1" required placeholder="Total price">
+
+  <label>Down Payment (EGP)</label>
+  <input id="down" type="number" min="0" value="0" required>
+
+  <label>Monthly Installment (EGP)</label>
+  <input id="monthly" type="number" min="1" required>
+
+  <button type="submit">Save Customer</button>
+ </form>
+</section>
+
+<section id="customers" class="panel" hidden>
+ <h2>Customer Management</h2>
+ <div id="customerList"></div>
+</section>
+
+<footer>TELIPAY © 2026 | Installment Management</footer>
+</div>
+
+<script>
+let customers=JSON.parse(localStorage.getItem("telipay_customers")||"[]");
+
+function money(n){
+ return Number(n).toLocaleString("en-US")+" EGP";
+}
+
+function save(){
+ localStorage.setItem("telipay_customers",JSON.stringify(customers));
+ update();
+}
+
+function show(page){
+ ["dashboard","add","customers"].forEach(id=>{
+  document.getElementById(id).hidden=id!==page;
+ });
+ if(page==="customers") renderCustomers();
+}
+
+document.getElementById("customerForm").addEventListener("submit",function(e){
+ e.preventDefault();
+
+ let price=Number(document.getElementById("price").value);
+ let down=Number(document.getElementById("down").value);
+ let monthly=Number(document.getElementById("monthly").value);
+
+ if(down>price){
+  alert("Down payment cannot exceed phone price");
+  return;
+ }
+
+ customers.push({
+  id:Date.now(),
+  name:document.getElementById("name").value,
+  phone:document.getElementById("phone").value,
+  model:document.getElementById("model").value,
+  price:price,
+  paid:down,
+  monthly:monthly,
+  status:"Active"
+ });
+
+ save();
+ this.reset();
+ alert("Customer saved successfully!");
+ show("customers");
+});
+
+function renderCustomers(){
+ let box=document.getElementById("customerList");
+
+ if(customers.length===0){
+  box.innerHTML='<div class="empty">No customers added yet.</div>';
+  return;
+ }
+
+ box.innerHTML=customers.map(c=>`
+  <div class="card" style="margin-bottom:12px">
+   <b>${escapeHTML(c.name)}</b>
+   <p>${escapeHTML(c.phone)} | ${escapeHTML(c.model)}</p>
+   <p>Phone Price: ${money(c.price)}</p>
+   <p>Paid: ${money(c.paid)}</p>
+   <p>Due: <span style="color:#e9bd58">${money(c.price-c.paid)}</span></p>
+   <button onclick="receive(${c.id})">Receive Payment</button>
+   <button class="delete" onclick="removeCustomer(${c.id})">Delete</button>
+  </div>
+ `).join("");
+}
+
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function receive(id){
+ let c=customers.find(x=>x.id===id);
+ if(!c)return;
+ let amount=Number(prompt("Enter payment amount (EGP):"));
+ if(!Number.isFinite(amount)||amount<=0)return;
+ if(amount>c.price-c.paid){
+  alert("Payment is greater than remaining due.");
+  return;
+ }
+ c.paid+=amount;
+ save();
+ renderCustomers();
+ alert("Payment saved!");
+}
+
+function removeCustomer(id){
+ if(!confirm("Delete this customer?"))return;
+ customers=customers.filter(c=>c.id!==id);
+ save();
+ renderCustomers();
+}
+
+function update(){
+ document.getElementById("totalCustomers").textContent=customers.length;
+ document.getElementById("totalSales").textContent=money(customers.reduce((s,c)=>s+c.price,0));
+ document.getElementById("totalPaid").textContent=money(customers.reduce((s,c)=>s+c.paid,0));
+ document.getElementById("totalDue").textContent=money(customers.reduce((s,c)=>s+c.price-c.paid,0));
+}
+
+update();
+</script>
+</body>
+</html>
